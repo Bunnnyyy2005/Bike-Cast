@@ -108,6 +108,33 @@ def reconcile():
         logging.info("%s MAE %.2f",day,frame.absolute_error.mean())
 
 
+def publish_summary():
+    """Expose one small public record, including only verified scoring rows."""
+    records = sorted(LOG.glob("????-??-??.json"))
+    if not records:
+        return
+    latest = json.loads(records[-1].read_text())
+    summary = {k: latest[k] for k in ("day", "issued", "values", "availability")}
+    summary["scored"] = None
+    for path in reversed(records):
+        csv = path.with_suffix(".csv")
+        if not csv.exists():
+            continue
+        frame = pd.read_csv(csv, index_col=0, parse_dates=True)
+        prediction = json.loads(path.read_text())
+        if (not frame.index.equals(pd.date_range(path.stem, periods=24, freq="h"))
+                or frame.forecast.tolist() != prediction["values"]
+                or not frame.actual.gt(0).all()
+                or not frame.error.eq(frame.actual-frame.forecast).all()):
+            raise ValueError(f"Inconsistent scores for {path.stem}")
+        summary["scored"] = dict(day=path.stem, actual=frame.actual.tolist(),
+                                 values=frame.forecast.tolist())
+        break
+    tmp = LOG/"latest.part"
+    tmp.write_text(json.dumps(summary, allow_nan=False))
+    tmp.replace(LOG/"latest.json")
+
+
 def run():
     now = datetime.now(DC)
     day = now.date()+timedelta(days=1)
@@ -136,7 +163,10 @@ def run():
         temp.replace(dest)
         print(day,sum(values),proxy)
         logging.info("Saved %s, %s projected starts",day,sum(values))
-    reconcile()
+    try:
+        reconcile()
+    finally:
+        publish_summary()
 
 
 if __name__=="__main__":

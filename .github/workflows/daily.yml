@@ -41,6 +41,7 @@ jobs:
           cat job.log
           shopt -s nullglob
           files=(????-??-??.json ????-??-??.csv)
+          if [[ -f latest.json ]]; then files+=(latest.json); fi
           if (( ${#files[@]} )); then
             git add -- "${files[@]}"
           fi

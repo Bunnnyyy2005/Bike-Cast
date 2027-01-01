@@ -59,3 +59,23 @@ class Dashboard(unittest.TestCase):
             daily.reconcile()
             self.assertTrue(pd.read_csv(daily.LOG/"2025-01-01.csv").error.eq(3).all())
 
+    def test_summary_keeps_latest_forecast_and_last_scored_day_separate(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(daily,"LOG",Path(tmp)):
+            for day in ("2025-01-01","2025-02-01"):
+                (daily.LOG/f"{day}.json").write_text(json.dumps(dict(
+                    day=day,issued="2024-12-31T21:00:00-05:00",values=[10]*24,availability=None)))
+            daily.publish_summary()
+            feed = daily.LOG/"latest.json"
+            self.assertIsNone(json.loads(feed.read_text())["scored"])
+            frame = pd.DataFrame(dict(actual=[13]*24,forecast=[10]*24,error=[3]*24),
+                                 index=pd.date_range("2025-01-01",periods=24,freq="h"))
+            frame.to_csv(daily.LOG/"2025-01-01.csv")
+            daily.publish_summary()
+            data = json.loads(feed.read_text())
+            self.assertEqual(data["day"],"2025-02-01")
+            self.assertEqual(data["scored"]["day"],"2025-01-01")
+            self.assertEqual(sum(data["scored"]["actual"]),312)
+            frame.iloc[:-1].to_csv(daily.LOG/"2025-01-01.csv")
+            with self.assertRaises(ValueError):
+                daily.publish_summary()
+
