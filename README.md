@@ -81,7 +81,11 @@ Run `python build_dashboard.py` to verify aligned targets and regenerate the das
 
 ### Daily operation
 
-Run `python daily.py` each evening before midnight in Washington, DC. The job preserves the first forecast for tomorrow, records the weather inputs and station snapshot, and writes errors under `data/daily/` when official monthly trip files become available. It skips irregular clock-change dates. Forecast accuracy for this live estimator has yet to be established.
+[GitHub Actions](https://github.com/Bunnnyyy2005/ShiftBike/actions/workflows/daily.yml) runs [daily.py](daily.py) on a standard Ubuntu runner at 01:17 UTC with a retry at 02:37 UTC. Both times fall on the preceding evening in Washington, DC. No laptop, API key or self-hosted runner is required. Standard runners are free while this repository is public.
+
+The [forecast-logs branch](https://github.com/Bunnnyyy2005/ShiftBike/tree/forecast-logs) keeps the first successful forecast per DC date in a JSON file. Each record includes the issue time, 24 estimates, GFS inputs and a separate station inventory snapshot when available. The job adds a dated CSV of signed and absolute errors after the monthly trip archive becomes available. It skips clock-change dates. A manual **Run workflow** on main safely retries a missed run before DC midnight. The dashboard independently fetches the latest weather, so its preview can differ from the saved forecast.
+
+GitHub can delay schedules or disable them after 60 days of repository inactivity. Check the Actions tab for failures. The bundled projections run through December 2028. Refresh the calendar model and date bounds before then. To test locally, run `python daily.py` and inspect the ignored `data/daily/` folder.
 
 ## Data sources
 
