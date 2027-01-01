@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShiftBike • DC demand</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162e36;background:#f2f6f5;font:16px/1.5 'Segoe UI',system-ui,sans-serif;font-variant-numeric:tabular-nums}header{background:#10323b;color:white}
+main,.nav{max-width:1160px;margin:auto;padding:0 28px}.nav,.row,nav,.controls,footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.nav,.row{justify-content:space-between}.nav{min-height:76px}.brand{font-size:23px;font-weight:750;letter-spacing:-1px;display:flex;align-items:center;gap:11px}nav{gap:5px}a{color:inherit}nav a{text-decoration:none;padding:9px 19px;border-radius:9px;font-size:15px;font-weight:600;color:#c0d3d6}nav a[aria-current]{background:#bbf4c9;color:#0e4239}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.6px;margin-bottom:4px}h2{font-size:20px;letter-spacing:-.6px}section{padding-top:32px}p,small,footer,label,.legend{color:#506a70;font-size:14px}label{display:grid;gap:5px;font-weight:600}input,select,button{font:inherit;font-size:15px;color:#17363d;background:white;border:1px solid #ccdadb;border-radius:8px;padding:10px;max-width:100%}
+select{appearance:none;padding-right:36px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%2335555c' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center}button,select{cursor:pointer}input[type=number]{width:115px}
+.controls{margin:24px 0;align-items:end;gap:14px}.panel,.stats{background:white;border:1px solid #dae4e3;border-radius:16px;margin:18px 0;padding:24px;box-shadow:0 2px 4px #18383204}.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:22px 0}.stats div{padding:0 24px;border-left:1px solid #dce6e6}.stats div:first-child{border:none}.stats strong{display:block;font-size:28px;letter-spacing:-1px}.stats div:first-child strong{color:#007966}
+.legend{display:flex;gap:16px;flex-wrap:wrap}.legend span:before{content:'';display:inline-block;width:18px;height:4px;background:var(--ink);margin:0 7px 3px 0;border-radius:3px}.legend .band:before{height:12px;margin-bottom:0}
+#plot{position:relative;margin-top:18px}canvas{width:100%;height:320px;display:block;touch-action:pan-y}#tip{position:absolute;background:#11323b;color:white;border-radius:9px;padding:12px;font-size:14px;pointer-events:none;top:10px;white-space:pre-line}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:15px}td,th{padding:13px 12px;border-bottom:1px solid #e5eded}td:first-child,th:first-child{text-align:left}th{font-size:14px;color:#536c73}tbody tr:first-child{background:#e8faf2;color:#006957;font-weight:650}#quality tr{background:white;color:inherit;font-weight:400}td i{display:inline-block;background:#65c4ad;border-radius:3px;height:7px;margin-right:12px}footer{justify-content:space-between;margin:25px 0 40px}#note{margin-top:12px}button:hover{background:#d9f4eb}details summary{cursor:pointer;font-weight:600}details[open] summary{margin-bottom:14px}[hidden]{display:none!important}
+@media(max-width:720px){main,.nav{padding:0 14px}.nav{gap:6px;min-height:64px}nav a{padding:8px;font-size:14px}.brand{font-size:19px;gap:5px}.panel{padding:16px}.stats{grid-template-columns:1fr 1fr;gap:16px 0;padding:14px 0}.stats div{padding:0 14px}.stats div:nth-child(3){border:0}.stats strong{font-size:23px}.controls{gap:10px}.legend{gap:10px}canvas{height:264px}section{padding-top:20px}td i{display:none}}
+</style></head><body>
+<header><div class="nav"><div class="brand"><svg width="40" height="34" viewBox="0 0 44 34" fill="none" stroke="#bbf4c9" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="23" r="8"/><circle cx="34" cy="23" r="8"/><path d="M10 23l7-13h12L20 23H10m10 0L15 6h-4m23 17L27 4h6"/></svg>ShiftBike</div><nav><a href="#prediction">Prediction</a><a href="#results">Results</a></nav></div></header>
+<main><section id="prediction">
+<h1>Hourly bike demand</h1><p>Capital Bikeshare · Washington, DC · Eastern time</p>
+<div class="controls"><label>View<select id="mode"><option value="replay">Forecast replay</option><option value="future">Calendar projection</option><option value="daily">Day ahead</option></select></label>
+<label id="dateLabel">Forecast date<input type="date" id="date"></label><label id="modelLabel">Model<select id="model"></select></label>
+<label id="bandLabel">80% interval<select id="band"><option value="cal">Conformal</option><option value="raw">Raw</option><option value="off">Off</option></select></label></div>
+<p role="status" id="status"></p><div class="stats" id="stats"></div>
+<div class="panel" id="card"><div class="row"><h2 id="dayTitle"></h2><div class="legend" id="legend"></div></div><div id="plot"><canvas id="chart" aria-label="24 hourly demand forecasts. Exact values in the hourly table below."></canvas><div id="tip" hidden></div></div><p id="note"></p></div>
+<details class="panel" id="detail"><summary>Hourly values</summary><div class="scroll"><table id="hourly"></table></div></details></section>
+<section hidden id="results"><h1>Model comparison</h1><p id="scope"></p><div class="controls">
+<label>Evaluation period<select id="period"><option value="pooled">All dates</option><option>2025</option><option value="2026">Jan–Nov 2026</option></select></label>
+<label>Rank by<select id="sort"><option>MAE</option><option>RMSE</option><option value="WAPE_pct">WAPE</option><option value="cost">Cost per hour</option></select></label>
+<label>Too low (₹ / rental)<input type="number" id="low" min="0" max="100000" value="30"></label>
+<label>Too high (₹ / rental)<input type="number" id="high" min="0" max="100000" value="10"></label></div>
+<div class="panel"><h2>Forecast accuracy</h2><p id="saving"></p><div class="scroll"><table id="rank"></table></div><p>Lower is better. Cost is a hypothetical penalty per hour, using separate rates for missing and excess rentals. C2 rows are exploratory Chronos-2 runs. Seasonal naïve repeats the same hour last week.</p></div>
+<div class="panel"><h2>Interval quality</h2><p>Target coverage is 80%. The interval score charges the width plus ten times the miss distance.</p><div class="scroll"><table id="quality"></table></div></div>
+</section><footer><span>ShiftBike · <a href="https://capitalbikeshare.com/system-data">Capital Bikeshare</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a></span><a href="https://www.kaggle.com/code/vijayavinash/06-final-evaluation">Kaggle evaluation</a></footer></main>
+<script src="forecasts.js"></script><script>
+const $=id=>document.getElementById(id),fmt=x=>Math.round(x).toLocaleString('en-IN'),money=x=>'₹'+fmt(x),label=s=>s.replace('Chronos-','Chronos ').replace('-LoRA',' + LoRA').replace('naive','naïve')
+const hours=Array.from({length:24},(_,i)=>i),hr=i=>String(i).padStart(2,'0')+':00',sum=a=>a.reduce((x,y)=>x+y,0)
+$('model').innerHTML=DATA.names.map(n=>'<option value="'+n+'">'+label(n)+'</option>').join('')
+$('model').value='Chronos-Small-LoRA'
+let state,live,hover=-1
+function mode(){
+ const r=$('mode').value==='replay',d=$('mode').value==='daily'
+ $('dateLabel').hidden=d;$('modelLabel').hidden=!r
+ Object.assign($('date'),{min:r?DATA.dates[0]:'2027-01-01',max:r?DATA.dates.at(-1):'2028-12-31',value:r?'2026-09-16':'2027-07-15'})
+ render()
+ if(d)loadLive()
+}
+function render(){
+ const r=$('mode').value==='replay',d=$('mode').value==='daily',n=$('model').value,day=d?live?.day:$('date').value,i=DATA.dates.indexOf(day),s=DATA.series
+ const ok=d?!!live:$('date').validity.valid&&day&&(!r||i>=0)
+ $('status').textContent=ok?'':d?'Checking the day-ahead feed…':'No complete forecast for this date. Choose another day.'
+ $('bandLabel').hidden=!r||!s[n+'_adjustment']
+ for(const id of ['stats','card','detail'])$(id).hidden=!ok
+ if(!ok){state=null;return}
+ const read=k=>s[k].slice(i*24,i*24+24),p=r?read(n):d?live.values:DATA.days[(Date.parse(day)-Date.UTC(2027,0,1))/86400000],a=r?read('actual'):null
+ let l,u
+ if(r&&s[n+'_adjustment']&&$('band').value!=='off'){
+ const q=read(n+'_adjustment').map(x=>$('band').value==='cal'?x:0)
+ l=read(n+'_p10').map((x,j)=>Math.max(0,x-q[j]));u=read(n+'_p90').map((x,j)=>x+q[j])
+ }else if(!r&&!d){l=p.map((v,j)=>Math.max(0,v-DATA.radius[j]));u=p.map((v,j)=>v+DATA.radius[j])}
+ const peak=Math.max(...p),metrics=[['Predicted trips',fmt(sum(p))],['Peak hour',hr(p.indexOf(peak))],['Peak demand',fmt(peak)],r?['Actual trips',fmt(sum(a))]:['Hourly average',fmt(sum(p)/24)]]
+ $('stats').innerHTML=metrics.map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')
+ $('dayTitle').textContent=new Date(day+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'})
+ $('legend').innerHTML='<span style="--ink:#007c70">Forecast</span>'+(r?'<span style="--ink:#d56033">Actual</span>':'')+(l?'<span class="band" style="--ink:#b9e7dc">80% range</span>':'')
+ $('note').textContent=r?'Hourly rentals · MAE '+(sum(p.map((x,j)=>Math.abs(x-a[j])))/24).toFixed(1)+(l?' · '+hours.filter(j=>a[j]>=l[j]&&a[j]<=u[j]).length+' of 24 hours inside the range':'')+(n.startsWith('C2')?' · Exploratory':''):d?live.note:'Calendar-only XGBoost projection for planning. Ranges use historical errors. No live weather or demand inputs.'
+ $('hourly').innerHTML='<thead><tr><th>Time</th><th>Forecast</th>'+(r?'<th>Actual</th>':'')+(l?'<th>80% range</th>':'')+'</tr></thead><tbody>'+hours.map(j=>'<tr><td>'+hr(j)+'</td><td>'+fmt(p[j])+'</td>'+(r?'<td>'+fmt(a[j])+'</td>':'')+(l?'<td>'+fmt(l[j])+' – '+fmt(u[j])+'</td>':'')+'</tr>').join('')+'</tbody>'
+ state={p,a,l,u};hover=-1;draw()
+}
+function draw(){
+ if(!state||$('prediction').hidden)return
+ const {p,a,l,u}=state,c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio,max=Math.ceil(Math.max(...p,...(a||[]),...(u||[]))/500)*500||500
+ c.width=w*d;c.height=h*d;ctx.scale(d,d);const x=i=>47+(w-64)*i/23,y=v=>h-33-(h-52)*v/max
+ ctx.font='12px Segoe UI, sans-serif';ctx.fillStyle='#526c73';ctx.textAlign='right'
+ for(let j=0;j<=4;j++){let v=j*max/4;ctx.fillText(fmt(v),40,y(v)+4);ctx.strokeStyle='#e3edeb';ctx.beginPath();ctx.moveTo(47,y(v));ctx.lineTo(w-17,y(v));ctx.stroke()}
+ ctx.textAlign='center';for(let j=0;j<24;j+=w<520?6:3)ctx.fillText(hr(j),x(j),h-8)
+ if(l){ctx.beginPath();hours.forEach(i=>ctx.lineTo(x(i),y(u[i])));hours.slice().reverse().forEach(i=>ctx.lineTo(x(i),y(l[i])));ctx.fillStyle='#c9efe5';ctx.fill()}
+ for(const [v,color] of [[p,'#007c70'],[a,'#d56033']])if(v){ctx.beginPath();ctx.lineJoin='round';ctx.strokeStyle=color;ctx.lineWidth=2.8;hours.forEach(i=>ctx.lineTo(x(i),y(v[i])));ctx.stroke()}
+ $('tip').hidden=hover<0
+ if(hover>=0){let j=hover;ctx.strokeStyle='#28474f';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x(j),12);ctx.lineTo(x(j),h-33);ctx.stroke()
+ $('tip').textContent=hr(j)+'\nForecast  '+fmt(p[j])+(a?'\nActual  '+fmt(a[j]):'')+(l?'\nRange  '+fmt(l[j])+' – '+fmt(u[j]):'')
+ $('tip').style.left=Math.max(0,Math.min(w-$('tip').offsetWidth,x(j)+(j>12?-$('tip').offsetWidth-8:8)))+'px'}
+}
+$('chart').onpointermove=e=>{hover=Math.max(0,Math.min(23,Math.round((e.offsetX-47)*23/($('chart').clientWidth-64))));draw()}
+$('chart').onpointerleave=()=>{hover=-1;draw()}
+window.onresize=draw
+function results(){
+ const period=$('period').value,sort=$('sort').value,rate=id=>Math.min(100000,Math.max(0,+$(id).value)),filter=r=>String(r.period)===period
+ const rows=DATA.metrics.filter(filter).map(r=>({...r,cost:r.low*rate('low')+r.high*rate('high')})).sort((a,b)=>a[sort]-b[sort])
+ const cheap=rows.reduce((a,b)=>a.cost<=b.cost?a:b),naive=rows.find(r=>r.model==='Seasonal naive')
+ $('scope').textContent=({pooled:'16,680',2025:'8,712',2026:'7,968'})[period]+' matched hours · Quarterly walk-forward evaluation'
+ $('saving').textContent=label(cheap.model)+' has the lowest scenario cost at '+money(cheap.cost)+'/hour, '+money(naive.cost-cheap.cost)+' below seasonal naïve.'
+ const table=(id,cols,body)=>$(id).innerHTML='<thead><tr>'+cols.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody>'
+ table('rank',['Model','MAE','RMSE','WAPE','Cost / h'],rows.map(r=>'<tr><td>'+label(r.model)+'</td><td><i style="width:'+100*r.MAE/Math.max(...rows.map(v=>v.MAE))+'px"></i>'+r.MAE.toFixed(2)+'</td><td>'+r.RMSE.toFixed(2)+'</td><td>'+r.WAPE_pct.toFixed(2)+'%</td><td>'+money(r.cost)+'</td></tr>'))
+ table('quality',['Model','Coverage','Width','Score'],DATA.intervals.filter(filter).sort((a,b)=>a.model.localeCompare(b.model)||b.method.localeCompare(a.method)).map(r=>'<tr><td>'+label(r.model)+' · '+(r.method==='raw'?'Raw':'Conformal')+'</td><td>'+r.coverage_pct.toFixed(2)+'%</td><td>'+r.width.toFixed(2)+'</td><td>'+r.interval_score.toFixed(2)+'</td></tr>'))
+}
+for(const id of ['model','date','band'])$(id).onchange=render
+for(const id of ['period','sort','low','high'])$(id).oninput=results
+$('mode').onchange=mode
+function nav(){let r=location.hash==='#results';$('prediction').hidden=r;$('results').hidden=!r;document.querySelectorAll('nav a').forEach((a,i)=>a.toggleAttribute('aria-current',i===+r));if(r)results();else render()}
+window.onhashchange=nav
+mode();nav()
+async function loadLive(){
+ const m=DATA.live
+ const get=async url=>{const resp=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(16000)});if(!resp.ok)throw Error('Feed unavailable');return resp.json()}
+ const dc=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+ const day=new Date(Date.parse(dc)+86400000).toISOString().slice(0,10)
+ try{
+ const [feed,bikes]=await Promise.all([get(m.weather),get(m.bikes).catch(()=>null)])
+ const w=feed.hourly,base=DATA.days[(Date.parse(day)-Date.UTC(2027,0,1))/86400000]
+ if(!base||w.time.filter(s=>s.startsWith(day)).length!==24)throw Error()
+ const values=hours.map(j=>{
+ const i=w.time.indexOf(day+'T'+hr(j)),t=w.temperature_2m[i],r=w.precipitation[i]
+ if(!Number.isFinite(t)||!Number.isFinite(r)||r<0)throw Error()
+ const norm=m.normals[(Number(day.slice(5,7))-1)*24+j]
+ const k=[t,Math.max(t-27,0),Math.log1p(r)].reduce((v,x,i)=>v+(x-norm[i])*m.coeff[i],1)
+ return Math.round(base[j]*Math.max(.2,Math.min(1.5,k)))})
+ const proxy=bikes?.data?.stations?.reduce((v,s)=>v+s.num_bikes_available,0)
+ live={day,values,note:'Live GFS forecast · Weather-adjusted calendar estimate, separate from the Kaggle benchmark. '+(Number.isFinite(proxy)?fmt(proxy)+' bikes available at stations as of '+new Date(bikes.last_updated*1000).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET. Availability is a separate snapshot.':'Availability feed unavailable.')}
+ render()
+ }catch{live=null;if($('mode').value==='daily'){render();$('status').textContent='No complete weather forecast for '+day+'. Try the calendar projection or replay.'}}
+}
+</script></body></html>
