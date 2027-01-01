@@ -15,12 +15,12 @@ select{appearance:none;padding-right:36px;background:white url("data:image/svg+x
 <header><div class="nav"><div class="brand"><svg width="40" height="34" viewBox="0 0 44 34" fill="none" stroke="#bbf4c9" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="23" r="8"/><circle cx="34" cy="23" r="8"/><path d="M10 23l7-13h12L20 23H10m10 0L15 6h-4m23 17L27 4h6"/></svg>ShiftBike</div><nav><a href="#prediction">Prediction</a><a href="#results">Results</a></nav></div></header>
 <main><section id="prediction">
 <h1>Hourly bike demand</h1><p>Capital Bikeshare · Washington, DC · Eastern time</p>
-<div class="controls"><label>View<select id="mode"><option value="replay">Forecast replay</option><option value="future">Calendar projection</option><option value="daily">Day ahead</option></select></label>
+<div class="controls"><label>View<select id="mode"><option value="daily">Latest forecast</option><option value="replay">Forecast replay</option><option value="future">Calendar projection</option></select></label>
 <label id="dateLabel">Forecast date<input type="date" id="date"></label><label id="modelLabel">Model<select id="model"></select></label>
 <label id="bandLabel">80% interval<select id="band"><option value="cal">Conformal</option><option value="raw">Raw</option><option value="off">Off</option></select></label></div>
-<p role="status" id="status"></p><div class="stats" id="stats"></div>
+<p id="sourceLine"><a href="https://github.com/Bunnnyyy2005/ShiftBike/tree/forecast-logs">GitHub Actions logs</a> · <span id="stamp">Loading forecast…</span></p><p role="status" id="status"></p><div class="stats" id="stats"></div>
 <div class="panel" id="card"><div class="row"><h2 id="dayTitle"></h2><div class="legend" id="legend"></div></div><div id="plot"><canvas id="chart" aria-label="24 hourly demand forecasts. Exact values in the hourly table below."></canvas><div id="tip" hidden></div></div><p id="note"></p></div>
-<details class="panel" id="detail"><summary>Hourly values</summary><div class="scroll"><table id="hourly"></table></div></details></section>
+<div class="panel" id="verified" hidden><h2>Latest verified errors</h2><p id="errors"></p><details id="breakdown" hidden><summary>Hourly errors</summary><div class="scroll"><table id="comparison"></table></div></details></div><details class="panel" id="detail"><summary>Hourly values</summary><div class="scroll"><table id="hourly"></table></div></details></section>
 <section hidden id="results"><h1>Model comparison</h1><p id="scope"></p><div class="controls">
 <label>Evaluation period<select id="period"><option value="pooled">All dates</option><option>2025</option><option value="2026">Jan–Nov 2026</option></select></label>
 <label>Rank by<select id="sort"><option>MAE</option><option>RMSE</option><option value="WAPE_pct">WAPE</option><option value="cost">Cost per hour</option></select></label>
@@ -28,15 +28,17 @@ select{appearance:none;padding-right:36px;background:white url("data:image/svg+x
 <label>Too high (₹ / rental)<input type="number" id="high" min="0" max="100000" value="10"></label></div>
 <div class="panel"><h2>Forecast accuracy</h2><p id="saving"></p><div class="scroll"><table id="rank"></table></div><p>Lower is better. Cost is a hypothetical penalty per hour, using separate rates for missing and excess rentals. C2 rows are exploratory Chronos-2 runs. Seasonal naïve repeats the same hour last week.</p></div>
 <div class="panel"><h2>Interval quality</h2><p>Target coverage is 80%. The interval score charges the width plus ten times the miss distance.</p><div class="scroll"><table id="quality"></table></div></div>
-</section><footer><span>ShiftBike · <a href="https://capitalbikeshare.com/system-data">Capital Bikeshare</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a></span><a href="https://www.kaggle.com/code/vijayavinash/06-final-evaluation">Kaggle evaluation</a></footer></main>
+</section><footer><span>ShiftBike · <a href="https://capitalbikeshare.com/system-data">Capital Bikeshare</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a></span><a href="https://github.com/Bunnnyyy2005/ShiftBike">Project on GitHub</a></footer></main>
 <script src="forecasts.js"></script><script>
 const $=id=>document.getElementById(id),fmt=x=>Math.round(x).toLocaleString('en-IN'),money=x=>'₹'+fmt(x),label=s=>s.replace('Chronos-','Chronos ').replace('-LoRA',' + LoRA').replace('naive','naïve')
 const hours=Array.from({length:24},(_,i)=>i),hr=i=>String(i).padStart(2,'0')+':00',sum=a=>a.reduce((x,y)=>x+y,0)
 $('model').innerHTML=DATA.names.map(n=>'<option value="'+n+'">'+label(n)+'</option>').join('')
 $('model').value='Chronos-Small-LoRA'
-let state,live,hover=-1
+let state,live,hover=-1,request=0
 function mode(){
  const r=$('mode').value==='replay',d=$('mode').value==='daily'
+ $('sourceLine').hidden=!d
+ $('verified').hidden=!d||!live
  $('dateLabel').hidden=d;$('modelLabel').hidden=!r
  Object.assign($('date'),{min:r?DATA.dates[0]:'2027-01-01',max:r?DATA.dates.at(-1):'2028-12-31',value:r?'2026-09-16':'2027-07-15'})
  render()
@@ -45,7 +47,7 @@ function mode(){
 function render(){
  const r=$('mode').value==='replay',d=$('mode').value==='daily',n=$('model').value,day=d?live?.day:$('date').value,i=DATA.dates.indexOf(day),s=DATA.series
  const ok=d?!!live:$('date').validity.valid&&day&&(!r||i>=0)
- $('status').textContent=ok?'':d?'Checking the day-ahead feed…':'No complete forecast for this date. Choose another day.'
+ $('status').textContent=ok?'':d?'':'No complete forecast for this date. Choose another day.'
  $('bandLabel').hidden=!r||!s[n+'_adjustment']
  for(const id of ['stats','card','detail'])$(id).hidden=!ok
  if(!ok){state=null;return}
@@ -95,25 +97,44 @@ for(const id of ['period','sort','low','high'])$(id).oninput=results
 $('mode').onchange=mode
 function nav(){let r=location.hash==='#results';$('prediction').hidden=r;$('results').hidden=!r;document.querySelectorAll('nav a').forEach((a,i)=>a.toggleAttribute('aria-current',i===+r));if(r)results();else render()}
 window.onhashchange=nav
-mode();nav()
-async function loadLive(){
- const m=DATA.live
- const get=async url=>{const resp=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(16000)});if(!resp.ok)throw Error('Feed unavailable');return resp.json()}
- const dc=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
- const day=new Date(Date.parse(dc)+86400000).toISOString().slice(0,10)
- try{
- const [feed,bikes]=await Promise.all([get(m.weather),get(m.bikes).catch(()=>null)])
- const w=feed.hourly,base=DATA.days[(Date.parse(day)-Date.UTC(2027,0,1))/86400000]
- if(!base||w.time.filter(s=>s.startsWith(day)).length!==24)throw Error()
- const values=hours.map(j=>{
- const i=w.time.indexOf(day+'T'+hr(j)),t=w.temperature_2m[i],r=w.precipitation[i]
- if(!Number.isFinite(t)||!Number.isFinite(r)||r<0)throw Error()
- const norm=m.normals[(Number(day.slice(5,7))-1)*24+j]
- const k=[t,Math.max(t-27,0),Math.log1p(r)].reduce((v,x,i)=>v+(x-norm[i])*m.coeff[i],1)
- return Math.round(base[j]*Math.max(.2,Math.min(1.5,k)))})
- const proxy=bikes?.data?.stations?.reduce((v,s)=>v+s.num_bikes_available,0)
- live={day,values,note:'Live GFS forecast · Weather-adjusted calendar estimate, separate from the Kaggle benchmark. '+(Number.isFinite(proxy)?fmt(proxy)+' bikes available at stations as of '+new Date(bikes.last_updated*1000).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET. Availability is a separate snapshot.':'Availability feed unavailable.')}
- render()
- }catch{live=null;if($('mode').value==='daily'){render();$('status').textContent='No complete weather forecast for '+day+'. Try the calendar projection or replay.'}}
+function displayErrors(scored){
+ $('breakdown').hidden=!scored
+ if(!scored){
+   $('errors').textContent='Awaiting monthly trip data. Errors will appear once a full day of actual rentals is available.'
+   return
+ }
+ const {day,values,actual}=scored
+ const diff=actual.map((a,j)=>a-values[j])
+ const mae=sum(diff.map(Math.abs))/24
+ const rmse=Math.sqrt(sum(diff.map(x=>x*x))/24)
+ $('errors').textContent=day+' · MAE '+mae.toFixed(2)+' rentals/hour · RMSE '+rmse.toFixed(2)+' · Error = actual − forecast'
+ $('comparison').innerHTML='<thead><tr><th>Time</th><th>Forecast</th><th>Actual</th><th>Error</th></tr></thead><tbody>'+hours.map(j=>'<tr><td>'+hr(j)+'</td><td>'+fmt(values[j])+'</td><td>'+fmt(actual[j])+'</td><td>'+fmt(diff[j])+'</td></tr>').join('')+'</tbody>'
 }
+async function loadLive(){
+ const id=++request
+ const timeZone='America/New_York'
+ const validDay=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x))
+ const valid=x=>Array.isArray(x)&&x.length===24&&x.every(v=>Number.isFinite(v)&&v>=0)
+ try{
+   const resp=await fetch('https://raw.githubusercontent.com/Bunnnyyy2005/ShiftBike/forecast-logs/latest.json',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+   if(!resp.ok)throw Error()
+   const {day,issued,values,availability,scored}=await resp.json()
+   if(id!==request)return
+   if(!validDay(day)||!valid(values)||!Number.isFinite(Date.parse(issued)))throw Error()
+   const today=new Intl.DateTimeFormat('sv-SE',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+   const time=new Date(issued).toLocaleString('en-US',{timeZone,month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})
+   $('stamp').textContent='Last updated '+time+(day<today?' · Older forecast':day===today?' · For today':'')
+   const count=availability?.available
+   live={day,values,note:'Saved weather-adjusted calendar forecast.'+(Number.isFinite(count)?' Station snapshot at issue time · '+fmt(count)+' bikes available.':'')}
+   displayErrors(scored&&validDay(scored.day)&&valid(scored.actual)&&valid(scored.values)?scored:null)
+   $('verified').hidden=$('mode').value!=='daily'
+   render()
+ }catch{
+   if(id!==request)return
+   if(!live)$('stamp').textContent='Forecast unavailable. Open the logs or choose Forecast replay.'
+   else if(!$('stamp').textContent.includes('Refresh failed'))$('stamp').textContent+=' · Refresh failed'
+ }
+}
+mode();nav()
+setInterval(()=>{if(!document.hidden&&$('mode').value==='daily')loadLive()},15*60*1000)
 </script></body></html>

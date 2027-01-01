@@ -40,7 +40,7 @@ Open [the dashboard](https://shiftbike-dc-forecast.mattemeringue512.chatgpt.site
 - **Prediction** lets you replay a day, compare predicted and observed demand, and switch between raw and conformal bands for the two T5 LoRA models.
 - **Results** lets you filter by year, change the error costs and rank models by accuracy or cost.
 
-**Live mode** uses a separate calendar XGBoost model with a weather adjustment. Public station inventory measures available bikes, while the research models require recent trip starts. The browser fetches fresh weather and a separate station snapshot. It does not run Chronos or read a local scheduler. Calendar projections cover 2027–28. Their historical error bands are separate from the benchmark intervals.
+**Live mode** uses a separate calendar XGBoost model with a weather adjustment. Public station inventory measures available bikes, while the research models require recent trip starts. The dashboard opens on the latest saved forecast and its issue time in Washington, DC. It reads the [GitHub Actions feed](https://raw.githubusercontent.com/Bunnnyyy2005/ShiftBike/forecast-logs/latest.json) and checks for updates every 15 minutes while the latest forecast is visible. It does not run Chronos or read a local scheduler. Calendar projections cover 2027–28. Their historical error bands are separate from the benchmark intervals.
 
 ## Reproduce
 
@@ -83,7 +83,7 @@ Run `python build_dashboard.py` to verify aligned targets and regenerate the das
 
 [GitHub Actions](https://github.com/Bunnnyyy2005/ShiftBike/actions/workflows/daily.yml) runs [daily.py](daily.py) on a standard Ubuntu runner at 01:17 UTC with a retry at 02:37 UTC. Both times fall on the preceding evening in Washington, DC. No laptop, API key or self-hosted runner is required. Standard runners are free while this repository is public.
 
-The [forecast-logs branch](https://github.com/Bunnnyyy2005/ShiftBike/tree/forecast-logs) keeps the first successful forecast per DC date in a JSON file. Each record includes the issue time, 24 estimates, GFS inputs and a separate station inventory snapshot when available. The job adds a dated CSV of signed and absolute errors after the monthly trip archive becomes available. It skips clock-change dates. A manual **Run workflow** on main safely retries a missed run before DC midnight. The dashboard independently fetches the latest weather, so its preview can differ from the saved forecast.
+The [forecast-logs branch](https://github.com/Bunnnyyy2005/ShiftBike/tree/forecast-logs) keeps the first successful forecast per DC date in a JSON file. Each record includes the issue time, 24 estimates, GFS inputs and a separate station inventory snapshot when available. The job adds a dated CSV of signed and absolute errors after the monthly trip archive becomes available. It skips clock-change dates. A manual **Run workflow** on main safely retries a missed run before DC midnight. The dashboard shows the most recent fully scored day separately, with MAE, RMSE and an expandable hourly comparison. Until published counts arrive, it marks errors as pending.
 
 GitHub can delay schedules or disable them after 60 days of repository inactivity. Check the Actions tab for failures. The bundled projections run through December 2028. Refresh the calendar model and date bounds before then. To test locally, run `python daily.py` and inspect the ignored `data/daily/` folder.
 
