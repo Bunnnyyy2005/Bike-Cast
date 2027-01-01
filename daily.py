@@ -112,7 +112,12 @@ def run():
     now = datetime.now(DC)
     day = now.date()+timedelta(days=1)
     dest = LOG/(day.isoformat()+".json")
-    if not dest.exists():
+    clock = pd.date_range(str(day),periods=24,freq="h").tz_localize(DC,ambiguous="NaT",nonexistent="NaT")
+    if clock.isna().any():
+        logging.info("Skipping clock change on %s",day)
+    elif dest.exists():
+        logging.info("Keeping first forecast for %s",day)
+    else:
         data = json.loads((ROOT/"dashboard/forecasts.js").read_text(encoding="utf-8").strip().removeprefix("const DATA=").removesuffix(";"))
         feed = fetch(WEATHER)
         values = forecast(data,day,feed)
