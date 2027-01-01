@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ShiftBike • DC demand</title>
+<title>Bike-Cast • DC demand</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#30151b;background:#faf7f8;font:16px/1.5 'Segoe UI',system-ui,sans-serif;font-variant-numeric:tabular-nums}header{background:#65091b;color:white}
 main,.nav{max-width:1160px;margin:auto;padding:0 28px}.nav,.row,nav,.controls,footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.nav,.row{justify-content:space-between}.nav{min-height:76px}.brand{font-size:23px;font-weight:750;letter-spacing:-1px;display:flex;align-items:center;gap:11px}nav{gap:5px}a{color:inherit}nav a{text-decoration:none;padding:9px 19px;border-radius:9px;font-size:15px;font-weight:600;color:#ffe1e6}nav a[aria-current]{background:#db0f2b;color:#ffffff}
@@ -12,13 +12,13 @@ select{appearance:none;padding-right:36px;background:white url("data:image/svg+x
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:15px}td,th{padding:13px 12px;border-bottom:1px solid #efe3e6}td:first-child,th:first-child{text-align:left}th{font-size:14px;color:#724e57}tbody tr:first-child{background:#fff0f2;color:#861024;font-weight:650}#quality tr{background:white;color:inherit;font-weight:400}td i{display:inline-block;background:#f3364b;border-radius:3px;height:7px;margin-right:12px}footer{justify-content:space-between;margin:25px 0 40px}#note{margin-top:12px}button:hover{background:#ffe3e7}details summary{cursor:pointer;font-weight:600}details[open] summary{margin-bottom:14px}[hidden]{display:none!important}
 @media(max-width:720px){main,.nav{padding:0 14px}.nav{gap:6px;min-height:64px}nav a{padding:8px;font-size:14px}.brand{font-size:19px;gap:5px}.panel{padding:16px}.stats{grid-template-columns:1fr 1fr;gap:16px 0;padding:14px 0}.stats div{padding:0 14px}.stats div:nth-child(3){border:0}.stats strong{font-size:23px}.controls{gap:10px}.legend{gap:10px}canvas{height:264px}section{padding-top:20px}td i{display:none}}
 :focus-visible{outline:3px solid #e91937;outline-offset:3px}nav a:focus-visible{outline-color:white}.legend .actual:before{height:0;border-top:3px dashed #590920;background:transparent}</style></head><body>
-<header><div class="nav"><div class="brand"><svg width="40" height="34" viewBox="0 0 44 34" fill="none" stroke="#ff5869" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="23" r="8"/><circle cx="34" cy="23" r="8"/><path d="M10 23l7-13h12L20 23H10m10 0L15 6h-4m23 17L27 4h6"/></svg>ShiftBike</div><nav><a href="#prediction">Prediction</a><a href="#results">Results</a></nav></div></header>
+<header><div class="nav"><div class="brand"><svg width="40" height="34" viewBox="0 0 44 34" fill="none" stroke="#ff5869" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="23" r="8"/><circle cx="34" cy="23" r="8"/><path d="M10 23l7-13h12L20 23H10m10 0L15 6h-4m23 17L27 4h6"/></svg>Bike-Cast</div><nav><a href="#prediction">Prediction</a><a href="#results">Results</a></nav></div></header>
 <main><section id="prediction">
-<h1>Hourly bike demand</h1><p>Capital Bikeshare · Washington, DC · Eastern time</p>
+<h1>Hourly bike demand</h1>
 <div class="controls"><label>View<select id="mode"><option value="daily">Latest forecast</option><option value="replay">Forecast replay</option><option value="future">Calendar projection</option></select></label>
 <label id="dateLabel">Forecast date<input type="date" id="date"></label><label id="modelLabel">Model<select id="model"></select></label>
 <label id="bandLabel">80% interval<select id="band"><option value="cal">Conformal</option><option value="raw">Raw</option><option value="off">Off</option></select></label></div>
-<p id="sourceLine"><a href="https://github.com/Bunnnyyy2005/ShiftBike/tree/forecast-logs">GitHub Actions logs</a> · <span id="stamp">Loading forecast…</span></p><p role="status" id="status"></p><div class="stats" id="stats"></div>
+<p id="sourceLine"><a href="https://github.com/Bunnnyyy2005/Bike-Cast/tree/forecast-logs">GitHub Actions logs</a> · <span id="stamp">Loading forecast…</span></p><p role="status" id="status"></p><div class="stats" id="stats"></div>
 <div class="panel" id="card"><div class="row"><h2 id="dayTitle"></h2><div class="legend" id="legend"></div></div><div id="plot"><canvas id="chart" aria-label="24 hourly demand forecasts. Exact values in the hourly table below."></canvas><div id="tip" hidden></div></div><p id="note"></p></div>
 <div class="panel" id="verified" hidden><h2>Latest verified errors</h2><p id="errors"></p><details id="breakdown" hidden><summary>Hourly errors</summary><div class="scroll"><table id="comparison"></table></div></details></div><details class="panel" id="detail"><summary>Hourly values</summary><div class="scroll"><table id="hourly"></table></div></details></section>
 <section hidden id="results"><h1>Model comparison</h1><p id="scope"></p><div class="controls">
@@ -28,7 +28,7 @@ select{appearance:none;padding-right:36px;background:white url("data:image/svg+x
 <label>Too high (₹ / rental)<input type="number" id="high" min="0" max="100000" value="10"></label></div>
 <div class="panel"><h2>Forecast accuracy</h2><p id="saving"></p><div class="scroll"><table id="rank"></table></div><p>Lower is better. Cost is a hypothetical penalty per hour, using separate rates for missing and excess rentals. C2 rows are exploratory Chronos-2 runs. Seasonal naïve repeats the same hour last week.</p></div>
 <div class="panel"><h2>Interval quality</h2><p>Target coverage is 80%. The interval score charges the width plus ten times the miss distance.</p><div class="scroll"><table id="quality"></table></div></div>
-</section><footer><span>ShiftBike · <a href="https://capitalbikeshare.com/system-data">Capital Bikeshare</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a></span><a href="https://github.com/Bunnnyyy2005/ShiftBike">Project on GitHub</a></footer></main>
+</section><footer><span>Bike-Cast · <a href="https://capitalbikeshare.com/system-data">Capital Bikeshare</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a></span><a href="https://github.com/Bunnnyyy2005/Bike-Cast">Project on GitHub</a></footer></main>
 <script src="forecasts.js"></script><script>
 const $=id=>document.getElementById(id),fmt=x=>Math.round(x).toLocaleString('en-IN'),money=x=>'₹'+fmt(x),label=s=>s.replace('Chronos-','Chronos ').replace('-LoRA',' + LoRA').replace('naive','naïve')
 const hours=Array.from({length:24},(_,i)=>i),hr=i=>String(i).padStart(2,'0')+':00',sum=a=>a.reduce((x,y)=>x+y,0)
@@ -116,7 +116,7 @@ async function loadLive(){
  const validDay=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x))
  const valid=x=>Array.isArray(x)&&x.length===24&&x.every(v=>Number.isFinite(v)&&v>=0)
  try{
-   const resp=await fetch('https://raw.githubusercontent.com/Bunnnyyy2005/ShiftBike/forecast-logs/latest.json',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+   const resp=await fetch('https://raw.githubusercontent.com/Bunnnyyy2005/Bike-Cast/forecast-logs/latest.json',{cache:'no-store',signal:AbortSignal.timeout(12000)})
    if(!resp.ok)throw Error()
    const {day,issued,values,availability,scored}=await resp.json()
    if(id!==request)return

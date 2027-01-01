@@ -1,4 +1,4 @@
-"""Independently check the ShiftBike stage-one outputs without fitting a model."""
+"""Independently check the Bike-Cast stage-one outputs without fitting a model."""
 from pathlib import Path
 from hashlib import sha256
 
@@ -42,7 +42,7 @@ def validate(source, output, report):
         assert row.complete_target == full and row.complete_history == valid
         assert row.eligible == (valid and full)
         assert row.split == {2024:"development", 2025:"confirmation", 2026:"test"}.get(row.Index.year, "train")
-    lines = ["# ShiftBike | Data validation", "",
+    lines = ["# Bike-Cast | Data validation", "",
              "All structural checks passed for January 2018 through November 2026.", "",
              f"Verified {len(months)} ZIPs ({manifest['size'].sum():,} bytes) against their collected SHA-256 hashes.",
              "All monthly row totals reconcile. Each eligible date has 336 preceding inputs and 24 observed labels.",

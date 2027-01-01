@@ -8,7 +8,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: shiftbike-daily
+  group: bike-cast-daily
   cancel-in-progress: false
 
 jobs:
